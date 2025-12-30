@@ -7,32 +7,40 @@ import os
 app = Flask(__name__)
 app.secret_key = os.environ.get('SECRET_KEY', 'bingo_secret_key_2024_mude_em_producao')
 
-DATABASE = 'bingo.db'
+# Definir caminho do banco de dados (funciona em produção e desenvolvimento)
+# Em produção, usar diretório temporário ou persistente conforme o serviço
+DATABASE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'bingo.db')
 
 def init_db():
     """Inicializa o banco de dados"""
-    conn = sqlite3.connect(DATABASE)
-    c = conn.cursor()
-    
-    # Tabela de participantes
-    c.execute('''CREATE TABLE IF NOT EXISTS participantes
-                 (id INTEGER PRIMARY KEY AUTOINCREMENT,
-                  nome TEXT NOT NULL,
-                  email TEXT,
-                  cartela TEXT,
-                  data_cadastro TIMESTAMP DEFAULT CURRENT_TIMESTAMP)''')
-    
-    # Tabela de números sorteados
-    c.execute('''CREATE TABLE IF NOT EXISTS numeros_sorteados
-                 (id INTEGER PRIMARY KEY AUTOINCREMENT,
-                  numero INTEGER NOT NULL,
-                  data_sorteio TIMESTAMP DEFAULT CURRENT_TIMESTAMP)''')
-    
-    conn.commit()
-    conn.close()
+    try:
+        conn = sqlite3.connect(DATABASE)
+        c = conn.cursor()
+        
+        # Tabela de participantes
+        c.execute('''CREATE TABLE IF NOT EXISTS participantes
+                     (id INTEGER PRIMARY KEY AUTOINCREMENT,
+                      nome TEXT NOT NULL,
+                      email TEXT,
+                      cartela TEXT,
+                      data_cadastro TIMESTAMP DEFAULT CURRENT_TIMESTAMP)''')
+        
+        # Tabela de números sorteados
+        c.execute('''CREATE TABLE IF NOT EXISTS numeros_sorteados
+                     (id INTEGER PRIMARY KEY AUTOINCREMENT,
+                      numero INTEGER NOT NULL,
+                      data_sorteio TIMESTAMP DEFAULT CURRENT_TIMESTAMP)''')
+        
+        conn.commit()
+        conn.close()
+        print(f'✅ Banco de dados inicializado: {DATABASE}')
+    except Exception as e:
+        print(f'⚠️ Erro ao inicializar banco de dados: {e}')
 
 def get_db():
     """Obtém conexão com o banco de dados"""
+    # Garantir que as tabelas existam a cada conexão (seguro e idempotente)
+    init_db()
     conn = sqlite3.connect(DATABASE)
     conn.row_factory = sqlite3.Row
     return conn
@@ -76,6 +84,40 @@ def gerar_cartela():
 def index():
     """Página inicial"""
     return render_template('index.html')
+
+@app.route('/health')
+def health():
+    """Rota de verificação de saúde (para debug)"""
+    try:
+        conn = get_db()
+        c = conn.cursor()
+        
+        # Verificar se as tabelas existem
+        c.execute("SELECT name FROM sqlite_master WHERE type='table'")
+        tabelas = [row[0] for row in c.fetchall()]
+        
+        # Contar registros
+        c.execute('SELECT COUNT(*) FROM participantes')
+        total_participantes = c.fetchone()[0]
+        
+        c.execute('SELECT COUNT(*) FROM numeros_sorteados')
+        total_numeros = c.fetchone()[0]
+        
+        conn.close()
+        
+        return jsonify({
+            'status': 'ok',
+            'database': DATABASE,
+            'tabelas': tabelas,
+            'total_participantes': total_participantes,
+            'total_numeros_sorteados': total_numeros
+        })
+    except Exception as e:
+        return jsonify({
+            'status': 'erro',
+            'erro': str(e),
+            'database': DATABASE
+        }), 500
 
 @app.route('/cadastro', methods=['GET', 'POST'])
 def cadastro():
@@ -215,8 +257,11 @@ def resetar():
     
     return jsonify({'sucesso': True})
 
+# Inicializar banco de dados quando o módulo for importado
+# Isso garante que as tabelas sejam criadas mesmo em produção (gunicorn, etc)
+init_db()
+
 if __name__ == '__main__':
-    init_db()
     port = int(os.environ.get('PORT', 5000))
     debug = os.environ.get('FLASK_DEBUG', 'False').lower() == 'true'
     app.run(debug=debug, host='0.0.0.0', port=port)
