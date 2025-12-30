@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div style="text-align: center; padding: 40px;">
+    <h2 style="color: #667eea; margin-bottom: 30px;">Bem-vindo ao Bingo Online! 🎉</h2>
+    
+    <div style="max-width: 600px; margin: 0 auto;">
+        <p style="font-size: 1.2em; margin-bottom: 30px; color: #666;">
+            Participe do nosso bingo online! Cadastre-se, gere sua cartela única e acompanhe os números sorteados em tempo real.
+        </p>
+        
+        <div style="display: flex; gap: 20px; justify-content: center; flex-wrap: wrap; margin-top: 40px;">
+            <a href="{{ url_for('cadastro') }}" 
+               style="display: inline-block; padding: 15px 30px; background: #667eea; color: white; 
+                      text-decoration: none; border-radius: 8px; font-size: 1.1em; transition: transform 0.3s;"
+               onmouseover="this.style.transform='scale(1.05)'"
+               onmouseout="this.style.transform='scale(1)'">
+                📝 Cadastrar-se
+            </a>
+            
+            {% if session.get('participante_id') %}
+            <a href="{{ url_for('minha_cartela') }}" 
+               style="display: inline-block; padding: 15px 30px; background: #764ba2; color: white; 
+                      text-decoration: none; border-radius: 8px; font-size: 1.1em; transition: transform 0.3s;"
+               onmouseover="this.style.transform='scale(1.05)'"
+               onmouseout="this.style.transform='scale(1)'">
+                🎯 Ver Minha Cartela
+            </a>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+

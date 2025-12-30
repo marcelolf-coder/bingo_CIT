@@ -1,0 +1,219 @@
+{% extends "base.html" %}
+
+{% block extra_css %}
+<style>
+    .admin-panel {
+        max-width: 800px;
+        margin: 0 auto;
+    }
+    
+    .stats-box {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 30px;
+        border-radius: 10px;
+        text-align: center;
+        margin-bottom: 30px;
+    }
+    
+    .stats-box h2 {
+        font-size: 3em;
+        margin: 10px 0;
+    }
+    
+    .sorteio-area {
+        background: #f8f9fa;
+        padding: 30px;
+        border-radius: 10px;
+        margin-bottom: 30px;
+        text-align: center;
+    }
+    
+    .numero-grande {
+        font-size: 8em;
+        font-weight: bold;
+        color: #667eea;
+        margin: 20px 0;
+        text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+    }
+    
+    .btn-sortear {
+        padding: 20px 40px;
+        background: #28a745;
+        color: white;
+        border: none;
+        border-radius: 10px;
+        font-size: 1.5em;
+        font-weight: bold;
+        cursor: pointer;
+        transition: all 0.3s;
+        margin: 10px;
+    }
+    
+    .btn-sortear:hover {
+        background: #218838;
+        transform: scale(1.05);
+    }
+    
+    .btn-resetar {
+        padding: 15px 30px;
+        background: #dc3545;
+        color: white;
+        border: none;
+        border-radius: 10px;
+        font-size: 1.2em;
+        font-weight: bold;
+        cursor: pointer;
+        transition: all 0.3s;
+    }
+    
+    .btn-resetar:hover {
+        background: #c82333;
+    }
+    
+    .numeros-sorteados-admin {
+        background: #f8f9fa;
+        padding: 20px;
+        border-radius: 10px;
+        margin-top: 30px;
+    }
+    
+    .numeros-lista-admin {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 15px;
+    }
+    
+    .numero-item {
+        background: #667eea;
+        color: white;
+        padding: 10px 15px;
+        border-radius: 5px;
+        font-weight: bold;
+        font-size: 1.1em;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="admin-panel">
+    <h2 style="text-align: center; color: #667eea; margin-bottom: 30px;">🎯 Painel Administrativo</h2>
+    
+    <div class="stats-box">
+        <p style="font-size: 1.2em; margin-bottom: 10px;">Total de Participantes</p>
+        <h2>{{ total_participantes }}</h2>
+    </div>
+    
+    <div class="sorteio-area">
+        <h3 style="margin-bottom: 20px; color: #333;">Sorteio de Números</h3>
+        
+        <div id="numero-sorteado" class="numero-grande">
+            {% if numeros_sorteados %}
+                {{ numeros_sorteados[-1] }}
+            {% else %}
+                ?
+            {% endif %}
+        </div>
+        
+        <div>
+            <button class="btn-sortear" onclick="sortearNumero()">
+                🎲 Sortear Número
+            </button>
+            <button class="btn-resetar" onclick="resetarJogo()">
+                🔄 Resetar Jogo
+            </button>
+        </div>
+        
+        <p id="status" style="margin-top: 20px; color: #666;"></p>
+    </div>
+    
+    <div class="numeros-sorteados-admin">
+        <h3>📋 Números Sorteados ({{ numeros_sorteados|length }}/75)</h3>
+        <div class="numeros-lista-admin" id="lista-numeros">
+            {% for num in numeros_sorteados %}
+                <span class="numero-item">{{ num }}</span>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Obter a chave do admin da URL
+    function getAdminKey() {
+        const urlParams = new URLSearchParams(window.location.search);
+        return urlParams.get('key') || '';
+    }
+    
+    function sortearNumero() {
+        const btn = event.target;
+        btn.disabled = true;
+        btn.textContent = 'Sorteando...';
+        
+        fetch('/api/sortear_numero', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ key: getAdminKey() })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.erro) {
+                alert(data.erro);
+                btn.disabled = false;
+                btn.textContent = '🎲 Sortear Número';
+            } else {
+                document.getElementById('numero-sorteado').textContent = data.numero;
+                document.getElementById('status').textContent = 
+                    `Número ${data.numero} sorteado! Total: ${data.total_sorteados}/75`;
+                
+                // Adicionar à lista
+                const lista = document.getElementById('lista-numeros');
+                const novoNumero = document.createElement('span');
+                novoNumero.className = 'numero-item';
+                novoNumero.textContent = data.numero;
+                lista.appendChild(novoNumero);
+                
+                btn.disabled = false;
+                btn.textContent = '🎲 Sortear Número';
+            }
+        })
+        .catch(error => {
+            console.error('Erro:', error);
+            alert('Erro ao sortear número');
+            btn.disabled = false;
+            btn.textContent = '🎲 Sortear Número';
+        });
+    }
+    
+    function resetarJogo() {
+        if (!confirm('Tem certeza que deseja resetar o jogo? Todos os números sorteados serão apagados.')) {
+            return;
+        }
+        
+        fetch('/api/resetar', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ key: getAdminKey() })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.sucesso) {
+                document.getElementById('numero-sorteado').textContent = '?';
+                document.getElementById('lista-numeros').innerHTML = '';
+                document.getElementById('status').textContent = 'Jogo resetado com sucesso!';
+            }
+        })
+        .catch(error => {
+            console.error('Erro:', error);
+            alert('Erro ao resetar jogo');
+        });
+    }
+</script>
+{% endblock %}
+
